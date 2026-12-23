@@ -25,6 +25,7 @@ public class BookingService {
 
     private final BookingRepository bookings;
     private final WindowService windows;
+    private final ActiveHoldService holds;
     private final Clock clock;
 
     @Transactional
@@ -42,7 +43,6 @@ public class BookingService {
                         .orElseThrow(() -> invalid("phone", "not an Indian mobile number"));
         List<String> vehicles = normalizeVehicles(request.vehicles());
 
-        window.sell(vehicles.size());
         Booking booking =
                 new Booking(
                         window,
@@ -51,7 +51,10 @@ public class BookingService {
                         vehicles,
                         BookingType.GENERAL,
                         clock.instant());
-        return BookingResponse.from(bookings.save(booking));
+        bookings.save(booking);
+        holds.claim(booking);
+        window.sell(vehicles.size());
+        return BookingResponse.from(booking);
     }
 
     @Transactional(readOnly = true)
