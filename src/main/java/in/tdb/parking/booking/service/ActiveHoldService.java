@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -25,8 +26,14 @@ public class ActiveHoldService {
     private final ActiveHoldRepository holds;
     private final Clock clock;
 
-    @Value("${parking.one-active-booking.enabled:true}")
+    @Value("${parking.one-active-booking.enabled:false}")
     private boolean enabled;
+
+    /** Frees the phone and vehicles for a new booking. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void release(UUID bookingId) {
+        holds.deleteByBooking(bookingId);
+    }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void claim(Booking booking) {

@@ -14,9 +14,10 @@ public record WindowResponse(
         @JsonFormat(pattern = "HH:mm") LocalTime endTime,
         int capacity,
         int sold,
-        int remaining) {
+        int remaining,
+        boolean tatkalEnabled) {
 
-    public static WindowResponse from(ParkingWindow window) {
+    public static WindowResponse from(ParkingWindow window, int remaining) {
         return new WindowResponse(
                 window.getId(),
                 window.getGround().getCode(),
@@ -24,7 +25,8 @@ public record WindowResponse(
                 window.getStartTime(),
                 window.getEndTime(),
                 window.getCapacity(),
-                window.getSold(),
-                window.remaining());
+                window.getSold() + window.getTatkalSold(),
+                remaining,
+                window.isTatkalEnabled());
     }
 }

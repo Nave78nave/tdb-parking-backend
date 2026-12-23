@@ -23,8 +23,10 @@ public record BookingResponse(
         List<String> vehicles,
         int spaces,
         BookingType bookingType,
+        boolean refundable,
         BookingStatus status,
-        Instant createdAt) {
+        Instant createdAt,
+        Instant cancelledAt) {
 
     public static BookingResponse from(Booking booking) {
         ParkingWindow window = booking.getWindow();
@@ -40,7 +42,9 @@ public record BookingResponse(
                 List.copyOf(booking.getVehicles()),
                 booking.getSpaces(),
                 booking.getBookingType(),
+                booking.getBookingType() != BookingType.TATKAL,
                 booking.getStatus(),
-                booking.getCreatedAt());
+                booking.getCreatedAt(),
+                booking.getCancelledAt());
     }
 }

@@ -41,6 +41,7 @@ public class Booking extends BaseEntity {
     private BookingStatus status;
 
     private Instant createdAt;
+    private Instant cancelledAt;
 
     @ElementCollection
     @CollectionTable(name = "booking_vehicle", joinColumns = @JoinColumn(name = "booking_id"))

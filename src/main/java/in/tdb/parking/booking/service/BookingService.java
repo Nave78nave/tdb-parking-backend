@@ -3,6 +3,7 @@ package in.tdb.parking.booking.service;
 import in.tdb.parking.booking.contract.BookingRequest;
 import in.tdb.parking.booking.contract.BookingResponse;
 import in.tdb.parking.booking.model.Booking;
+import in.tdb.parking.booking.model.BookingStatus;
 import in.tdb.parking.booking.model.BookingType;
 import in.tdb.parking.booking.repository.BookingRepository;
 import in.tdb.parking.common.util.PhoneNormalizer;
@@ -33,7 +34,7 @@ public class BookingService {
     private final Clock clock;
 
     @Transactional
-    public BookingResponse book(UUID windowId, BookingRequest request) {
+    public BookingResponse book(BookingType type, UUID windowId, BookingRequest request) {
         ParkingWindow window = windows.require(windowId);
         if (!window.getGround().isActive()) {
             throw new ApiException(ErrorCode.GROUND_INACTIVE, "Parking ground is inactive");
@@ -46,6 +47,9 @@ public class BookingService {
                 PhoneNormalizer.normalize(request.phone())
                         .orElseThrow(() -> invalid("phone", "not an Indian mobile number"));
         List<String> vehicles = normalizeVehicles(request.vehicles());
+        if (type == BookingType.TATKAL && vehicles.size() != 1) {
+            throw invalid("vehicles", "tatkal allows exactly one vehicle");
+        }
 
         Booking booking =
                 new Booking(
@@ -53,18 +57,57 @@ public class BookingService {
                         request.pilgrimName().strip(),
                         phone,
                         vehicles,
-                        BookingType.GENERAL,
+                        type,
                         clock.instant().truncatedTo(ChronoUnit.MICROS));
         bookings.save(booking);
         holds.claim(booking);
-        windows.reserve(windowId, vehicles.size());
+        if (type == BookingType.TATKAL) {
+            windows.reserveTatkal(window);
+        } else {
+            windows.reserve(window, vehicles.size());
+        }
         return BookingResponse.from(booking);
+    }
+
+    /**
+     * Cancelling an already cancelled booking changes nothing and returns it, so that a resent
+     * request succeeds.
+     */
+    @Transactional
+    public BookingResponse cancel(UUID id) {
+        Booking booking = require(id);
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            return BookingResponse.from(booking);
+        }
+        ParkingWindow window = booking.getWindow();
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (window.hasStarted(now)) {
+            throw new ApiException(
+                    ErrorCode.WINDOW_STARTED,
+                    "A booking cannot be cancelled once its window has started");
+        }
+        BookingType type = booking.getBookingType();
+        int spaces = booking.getSpaces();
+        int changed =
+                bookings.cancel(
+                        id,
+                        clock.instant().truncatedTo(ChronoUnit.MICROS),
+                        BookingStatus.CONFIRMED,
+                        BookingStatus.CANCELLED);
+        if (changed == 1) {
+            holds.release(id);
+            windows.release(window, type, spaces);
+        }
+        return BookingResponse.from(require(id));
     }
 
     @Transactional(readOnly = true)
     public BookingResponse get(UUID id) {
+        return BookingResponse.from(require(id));
+    }
+
+    private Booking require(UUID id) {
         return bookings.findById(id)
-                .map(BookingResponse::from)
                 .orElseThrow(
                         () -> new ApiException(ErrorCode.BOOKING_NOT_FOUND, "Booking not found"));
     }

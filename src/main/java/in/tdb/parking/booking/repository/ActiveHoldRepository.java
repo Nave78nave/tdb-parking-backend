@@ -17,4 +17,8 @@ public interface ActiveHoldRepository extends JpaRepository<ActiveHold, UUID> {
             where h.keyType = :type and h.keyValue in :values and h.expiresAt <= :now
             """)
     void deleteExpired(ActiveHold.KeyType type, Collection<String> values, Instant now);
+
+    @Modifying
+    @Query("delete from ActiveHold h where h.bookingId = :bookingId")
+    void deleteByBooking(UUID bookingId);
 }

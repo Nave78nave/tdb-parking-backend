@@ -26,19 +26,50 @@ public interface WindowRepository extends JpaRepository<ParkingWindow, UUID> {
             """)
     int largestCapacityFrom(UUID groundId, LocalDate from);
 
-    /**
-     * Sells the spaces only if they are still free. The database checks and writes in one step, so
-     * this holds across threads and application instances. Returns 0 when there is not enough room.
-     */
+    // Each sale or release is one statement, so the database checks and writes together. This holds
+    // across threads and application instances. A sale returns 0 when there is not enough room.
+
+    /** General sale while unsold tatkal spaces are held back. */
     @Modifying
     @Query(
             """
             update ParkingWindow w set w.sold = w.sold + :spaces
-            where w.id = :id and w.sold + :spaces <= w.capacity
+            where w.id = :id and w.sold + w.tatkalAvailable + :spaces <= w.capacity
             """)
-    int reserve(UUID id, int spaces);
+    int reserveOutsidePool(UUID id, int spaces);
 
-    /** Read from the database, not from an already loaded entity. */
-    @Query("select w.capacity - w.sold from ParkingWindow w where w.id = :id")
-    int remaining(UUID id);
+    /** General sale once unsold tatkal spaces are open to everyone. */
+    @Modifying
+    @Query(
+            """
+            update ParkingWindow w set w.sold = w.sold + :spaces
+            where w.id = :id and w.sold + w.tatkalSold + :spaces <= w.capacity
+            """)
+    int reserveAnyUnsold(UUID id, int spaces);
+
+    @Modifying
+    @Query(
+            """
+            update ParkingWindow w set w.tatkalSold = w.tatkalSold + 1
+            where w.id = :id and w.tatkalSold < w.tatkalAvailable
+              and w.sold + w.tatkalSold < w.capacity
+            """)
+    int reserveTatkal(UUID id);
+
+    @Modifying
+    @Query("update ParkingWindow w set w.sold = w.sold - :spaces where w.id = :id")
+    void release(UUID id, int spaces);
+
+    @Modifying
+    @Query(
+            """
+            update ParkingWindow w
+            set w.sold = w.sold - :spaces, w.tatkalAvailable = w.tatkalAvailable + :spaces
+            where w.id = :id
+            """)
+    void releaseToPool(UUID id, int spaces);
+
+    @Modifying
+    @Query("update ParkingWindow w set w.tatkalSold = w.tatkalSold - 1 where w.id = :id")
+    void releaseTatkal(UUID id);
 }

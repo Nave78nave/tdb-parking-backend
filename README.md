@@ -45,6 +45,7 @@ exception/   error body, error codes, exception handler
 ground/      controller, service, repository, model, contract
 window/      controller, service, repository, model, contract
 booking/     controller, service, repository, model, contract
+tatkal/      controller, service
 ```
 
 ## API
@@ -61,6 +62,9 @@ Times are IST. Success is `{payload, message}`; every error is
 | GET | `/api/windows/{id}` | Window with remaining spaces |
 | POST | `/api/windows/{id}/bookings` | Book spaces, one per vehicle |
 | GET | `/api/bookings/{id}` | Read a booking |
+| POST | `/api/bookings/{id}/cancel` | Cancel a booking |
+| GET | `/api/windows/{id}/availability` | General and tatkal spaces left |
+| POST | `/api/windows/{id}/tatkal-bookings` | Tatkal booking, one vehicle |
 
 Swagger UI: `/swagger-ui.html`. Health: `/actuator/health`.
 
@@ -81,4 +85,17 @@ it before sending, and reuse it when resending. A resend gets the original statu
 the booking succeeded or was rejected. The same key with different details gets `422`. A `503` or
 `500` is not stored, so resend with the same key.
 
-`ONE_ACTIVE_BOOKING=false` turns off the one-active-booking rule.
+### Cancellation
+
+The whole booking is cancelled, at any time before the window starts; the spaces become available
+again. Cancelling an already cancelled booking returns `200` and changes nothing.
+
+### Tatkal
+
+Off unless a window is created with `"tatkalEnabled": true`. On such a window, spaces cancelled in
+the last 24 hours are sold only as tatkal (one vehicle, non-refundable). From 2 hours before the
+start, unsold tatkal spaces are open to general booking again. The two periods are
+`tatkal.release-window` and `tatkal.fallback-before-start`.
+
+`ONE_ACTIVE_BOOKING=true` allows each phone and vehicle only one active booking at a time. It is
+off by default, because the brief does not ask for it.

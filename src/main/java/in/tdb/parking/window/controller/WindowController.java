@@ -1,6 +1,7 @@
 package in.tdb.parking.window.controller;
 
 import in.tdb.parking.common.Response;
+import in.tdb.parking.window.contract.AvailabilityResponse;
 import in.tdb.parking.window.contract.CreateWindowRequest;
 import in.tdb.parking.window.contract.WindowResponse;
 import in.tdb.parking.window.service.WindowService;
@@ -32,5 +33,10 @@ public class WindowController {
     @GetMapping("/api/windows/{id}")
     public Response<WindowResponse> get(@PathVariable UUID id) {
         return Response.of(service.get(id), "Parking window");
+    }
+
+    @GetMapping("/api/windows/{id}/availability")
+    public Response<AvailabilityResponse> availability(@PathVariable UUID id) {
+        return Response.of(service.availability(id), "Availability");
     }
 }

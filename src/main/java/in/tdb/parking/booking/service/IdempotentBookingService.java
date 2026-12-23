@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.tdb.parking.booking.contract.BookingRequest;
 import in.tdb.parking.booking.contract.BookingResponse;
+import in.tdb.parking.booking.model.BookingType;
 import in.tdb.parking.common.Response;
 import in.tdb.parking.exception.ApiErrorFactory;
 import in.tdb.parking.idempotency.model.StoredResponse;
@@ -24,12 +25,16 @@ public class IdempotentBookingService {
     private final ApiErrorFactory errors;
     private final ObjectMapper json;
 
-    public StoredResponse book(String key, UUID windowId, BookingRequest request, String path) {
+    public StoredResponse book(
+            String key, BookingType type, UUID windowId, BookingRequest request, String path) {
         return idempotency.execute(
                 key,
-                List.of(windowId, request),
+                // General requests are fingerprinted as before tatkal, so stored keys still match.
+                type == BookingType.GENERAL
+                        ? List.of(windowId, request)
+                        : List.of(type, windowId, request),
                 () -> {
-                    BookingResponse booking = bookings.book(windowId, request);
+                    BookingResponse booking = bookings.book(type, windowId, request);
                     return new StoredResponse(
                             HttpStatus.CREATED.value(),
                             write(Response.of(booking, "Booking confirmed")),

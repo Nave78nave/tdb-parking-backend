@@ -11,4 +11,5 @@ public record CreateWindowRequest(
         @NotNull LocalDate date,
         @NotNull LocalTime startTime,
         LocalTime endTime,
-        @NotNull @Min(1) @Max(10000) Integer capacity) {}
+        @NotNull @Min(1) @Max(10000) Integer capacity,
+        Boolean tatkalEnabled) {}
