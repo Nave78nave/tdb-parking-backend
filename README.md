@@ -97,4 +97,5 @@ the last 24 hours are sold only as tatkal (one vehicle, non-refundable). From 2 
 start, unsold tatkal spaces are open to general booking again. The two periods are
 `tatkal.release-window` and `tatkal.fallback-before-start`.
 
-`ONE_ACTIVE_BOOKING=false` turns off the one-active-booking rule.
+`ONE_ACTIVE_BOOKING=true` allows each phone and vehicle only one active booking at a time. It is
+off by default, because the brief does not ask for it.

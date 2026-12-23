@@ -26,7 +26,7 @@ public class ActiveHoldService {
     private final ActiveHoldRepository holds;
     private final Clock clock;
 
-    @Value("${parking.one-active-booking.enabled:true}")
+    @Value("${parking.one-active-booking.enabled:false}")
     private boolean enabled;
 
     /** Frees the phone and vehicles for a new booking. */

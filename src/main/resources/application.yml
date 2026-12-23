@@ -15,7 +15,7 @@ spring:
       ddl-auto: validate
 parking:
   one-active-booking:
-    enabled: ${ONE_ACTIVE_BOOKING:true}
+    enabled: ${ONE_ACTIVE_BOOKING:false}
 server:
   port: ${SERVER_PORT:8080}
 management:
