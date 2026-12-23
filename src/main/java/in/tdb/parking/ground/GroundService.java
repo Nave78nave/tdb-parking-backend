@@ -5,7 +5,9 @@ import in.tdb.parking.common.error.ErrorCode;
 import in.tdb.parking.ground.dto.CreateGroundRequest;
 import in.tdb.parking.ground.dto.GroundResponse;
 import in.tdb.parking.ground.dto.UpdateGroundRequest;
+import in.tdb.parking.window.WindowRepository;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GroundService {
 
     private final GroundRepository grounds;
+    private final WindowRepository windows;
     private final Clock clock;
 
     @Transactional
@@ -57,6 +60,15 @@ public class GroundService {
     @Transactional
     public GroundResponse update(String code, UpdateGroundRequest request) {
         ParkingGround ground = lock(code);
+        if (request.totalSpaces() != null) {
+            int largest = windows.largestCapacityFrom(ground.getId(), LocalDate.now(clock));
+            if (request.totalSpaces() < largest) {
+                throw new BusinessException(
+                        ErrorCode.CAPACITY_EXCEEDS_GROUND,
+                        "An upcoming window has a larger capacity",
+                        Map.of("largestWindowCapacity", largest));
+            }
+        }
         ground.update(
                 request.name(),
                 request.baseCamp(),
