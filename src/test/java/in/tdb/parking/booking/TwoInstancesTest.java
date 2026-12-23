@@ -12,10 +12,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -38,9 +40,21 @@ class TwoInstancesTest {
             String window = createWindow(a, 10);
             AtomicInteger next = new AtomicInteger();
 
-            List<Integer> statuses =
+            List<HttpResponse<String>> responses =
                     BookingConcurrencyTest.runTogether(
                             50, () -> book(next.getAndIncrement() % 2 == 0 ? a : b, window));
+            List<Integer> statuses = responses.stream().map(HttpResponse::statusCode).toList();
+            List<String> sequences = new ArrayList<>();
+            for (HttpResponse<String> response : responses) {
+                if (response.statusCode() == 201) {
+                    String receipt =
+                            json.readTree(response.body()).at("/payload/receiptNo").asText();
+                    sequences.add(receipt.substring(receipt.lastIndexOf('/') + 1));
+                }
+            }
+            assertThat(sequences)
+                    .containsExactlyInAnyOrderElementsOf(
+                            IntStream.rangeClosed(1, 10).mapToObj("%06d"::formatted).toList());
 
             assertThat(Collections.frequency(statuses, 201)).isEqualTo(10);
             assertThat(Collections.frequency(statuses, 409)).isEqualTo(40);
@@ -108,7 +122,7 @@ class TwoInstancesTest {
         return json.readTree(body).at("/payload/id").asText();
     }
 
-    private int book(String baseUrl, String window) throws Exception {
+    private HttpResponse<String> book(String baseUrl, String window) throws Exception {
         String body =
                 """
                 {"pilgrimName":"Ravi","phone":"%s","vehicles":["%s"]}
@@ -116,8 +130,7 @@ class TwoInstancesTest {
                         .formatted(
                                 ApiTestSupport.uniquePhone(),
                                 ApiTestSupport.uniqueVehicles(1).get(0));
-        return send(bookingRequest(baseUrl, window, UUID.randomUUID().toString(), body))
-                .statusCode();
+        return send(bookingRequest(baseUrl, window, UUID.randomUUID().toString(), body));
     }
 
     private static HttpRequest.Builder bookingRequest(

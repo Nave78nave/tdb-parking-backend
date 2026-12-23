@@ -42,12 +42,17 @@ public class Booking extends BaseEntity {
 
     private Instant createdAt;
     private Instant cancelledAt;
+    private String receiptNo;
 
     @ElementCollection
     @CollectionTable(name = "booking_vehicle", joinColumns = @JoinColumn(name = "booking_id"))
     @OrderColumn(name = "position")
     @Column(name = "vehicle_reg")
     private List<String> vehicles = new ArrayList<>();
+
+    public void assignReceipt(String number) {
+        this.receiptNo = number;
+    }
 
     /** One vehicle takes one space. */
     public Booking(

@@ -1,4 +1,4 @@
-package in.tdb.parking.tatkal.service;
+package in.tdb.parking.window.service;
 
 import in.tdb.parking.window.model.ParkingWindow;
 import java.time.Clock;

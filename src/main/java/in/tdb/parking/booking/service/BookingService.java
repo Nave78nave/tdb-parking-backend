@@ -10,6 +10,7 @@ import in.tdb.parking.common.util.PhoneNormalizer;
 import in.tdb.parking.common.util.VehicleRegNormalizer;
 import in.tdb.parking.exception.ApiException;
 import in.tdb.parking.exception.ErrorCode;
+import in.tdb.parking.receipt.service.ReceiptService;
 import in.tdb.parking.window.model.ParkingWindow;
 import in.tdb.parking.window.service.WindowService;
 import java.time.Clock;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,7 +33,9 @@ public class BookingService {
     private final BookingRepository bookings;
     private final WindowService windows;
     private final ActiveHoldService holds;
+    private final ReceiptService receipts;
     private final Clock clock;
+    private final ModelMapper mapper;
 
     @Transactional
     public BookingResponse book(BookingType type, UUID windowId, BookingRequest request) {
@@ -44,9 +48,9 @@ public class BookingService {
                     ErrorCode.WINDOW_STARTED, "This parking window has already started");
         }
         String phone =
-                PhoneNormalizer.normalize(request.phone())
+                PhoneNormalizer.normalize(request.getPhone())
                         .orElseThrow(() -> invalid("phone", "not an Indian mobile number"));
-        List<String> vehicles = normalizeVehicles(request.vehicles());
+        List<String> vehicles = normalizeVehicles(request.getVehicles());
         if (type == BookingType.TATKAL && vehicles.size() != 1) {
             throw invalid("vehicles", "tatkal allows exactly one vehicle");
         }
@@ -54,7 +58,7 @@ public class BookingService {
         Booking booking =
                 new Booking(
                         window,
-                        request.pilgrimName().strip(),
+                        request.getPilgrimName().strip(),
                         phone,
                         vehicles,
                         type,
@@ -66,7 +70,9 @@ public class BookingService {
         } else {
             windows.reserve(window, vehicles.size());
         }
-        return BookingResponse.from(booking);
+        // Last, so that every path locks the window row first and the counter row second.
+        booking.assignReceipt(receipts.next(window.getGround().getCode(), booking.getCreatedAt()));
+        return toResponse(booking);
     }
 
     /**
@@ -77,7 +83,7 @@ public class BookingService {
     public BookingResponse cancel(UUID id) {
         Booking booking = require(id);
         if (booking.getStatus() == BookingStatus.CANCELLED) {
-            return BookingResponse.from(booking);
+            return toResponse(booking);
         }
         ParkingWindow window = booking.getWindow();
         LocalDateTime now = LocalDateTime.now(clock);
@@ -96,20 +102,39 @@ public class BookingService {
                         BookingStatus.CANCELLED);
         if (changed == 1) {
             holds.release(id);
-            windows.release(window, type, spaces);
+            if (type == BookingType.TATKAL) {
+                windows.releaseTatkal(window);
+            } else {
+                windows.release(window, spaces);
+            }
         }
-        return BookingResponse.from(require(id));
+        return toResponse(require(id));
     }
 
     @Transactional(readOnly = true)
     public BookingResponse get(UUID id) {
-        return BookingResponse.from(require(id));
+        return toResponse(require(id));
     }
 
     private Booking require(UUID id) {
         return bookings.findById(id)
                 .orElseThrow(
                         () -> new ApiException(ErrorCode.BOOKING_NOT_FOUND, "Booking not found"));
+    }
+
+    /** Fields named differently from the entity, or derived from it, are set by hand. */
+    private BookingResponse toResponse(Booking booking) {
+        ParkingWindow window = booking.getWindow();
+        BookingResponse response = mapper.map(booking, BookingResponse.class);
+        response.setWindowId(window.getId());
+        response.setGroundCode(window.getGround().getCode());
+        response.setDate(window.getWindowDate());
+        response.setStartTime(window.getStartTime());
+        response.setEndTime(window.getEndTime());
+        // Copied while the transaction is open, because the list loads lazily.
+        response.setVehicles(List.copyOf(booking.getVehicles()));
+        response.setRefundable(booking.getBookingType() != BookingType.TATKAL);
+        return response;
     }
 
     private static List<String> normalizeVehicles(List<String> raw) {

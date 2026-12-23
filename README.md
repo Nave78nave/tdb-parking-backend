@@ -27,6 +27,21 @@ SERVER_PORT=8081 java -jar target/*.jar   # second terminal, same folder
 A window is never oversold: each sale is one conditional update in the database, backed by a CHECK
 constraint. If the database is too busy the API answers `503` with `Retry-After`.
 
+## Pull requests
+
+1. [Parking booking API](https://github.com/Nave78nave/tdb-parking-backend/pull/1)
+2. [No overbooking](https://github.com/Nave78nave/tdb-parking-backend/pull/2)
+3. [Safe retries](https://github.com/Nave78nave/tdb-parking-backend/pull/3)
+4. [Cancellation and tatkal](https://github.com/Nave78nave/tdb-parking-backend/pull/4)
+5. [Receipt numbers](https://github.com/Nave78nave/tdb-parking-backend/pull/5)
+
+## Not done yet
+
+- Authentication: anyone can manage grounds, and anyone with a booking ID can read or cancel it.
+- Testing on a production database; only H2 has been used.
+- Cleanup of stored retry responses, which contain names and phone numbers.
+- QR passes and gate check-in.
+
 ## Test
 
 ```bash
@@ -45,8 +60,10 @@ exception/   error body, error codes, exception handler
 ground/      controller, service, repository, model, contract
 window/      controller, service, repository, model, contract
 booking/     controller, service, repository, model, contract
-tatkal/      controller, service
+receipt/     service, repository, model
 ```
+
+Features depend one way only: `booking` uses `window`, `window` uses `ground`. A test enforces it.
 
 ## API
 
@@ -84,6 +101,13 @@ Every booking needs an `Idempotency-Key` header holding a UUID. Create one per b
 it before sending, and reuse it when resending. A resend gets the original status and body, whether
 the booking succeeded or was rejected. The same key with different details gets `422`. A `503` or
 `500` is not stored, so resend with the same key.
+
+### Receipt numbers
+
+Every booking gets `{GROUND_CODE}/{FINANCIAL_YEAR}/{SEQUENCE}`, for example `NLK/2026-27/000312`.
+The sequence is per ground and per April to March year, taken from the booking time in IST. A
+rejected booking uses no number, and a cancelled booking keeps its number, so there are no gaps.
+Bookings on one ground take turns at the counter.
 
 ### Cancellation
 

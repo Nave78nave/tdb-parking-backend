@@ -1,11 +1,9 @@
 package in.tdb.parking.window.service;
 
-import in.tdb.parking.booking.model.BookingType;
 import in.tdb.parking.exception.ApiException;
 import in.tdb.parking.exception.ErrorCode;
 import in.tdb.parking.ground.model.ParkingGround;
 import in.tdb.parking.ground.service.GroundService;
-import in.tdb.parking.tatkal.service.TatkalPolicy;
 import in.tdb.parking.window.contract.AvailabilityResponse;
 import in.tdb.parking.window.contract.CreateWindowRequest;
 import in.tdb.parking.window.contract.WindowResponse;
@@ -20,6 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +32,7 @@ public class WindowService {
     private final WindowRepository windows;
     private final GroundService grounds;
     private final Clock clock;
+    private final ModelMapper mapper;
     private final TatkalPolicy tatkal;
     private final EntityManager entityManager;
 
@@ -43,30 +43,30 @@ public class WindowService {
         if (!ground.isActive()) {
             throw new ApiException(ErrorCode.GROUND_INACTIVE, "Parking ground is inactive");
         }
-        LocalTime start = request.startTime();
+        LocalTime start = request.getStartTime();
         LocalTime end =
-                request.endTime() != null
-                        ? request.endTime()
+                request.getEndTime() != null
+                        ? request.getEndTime()
                         : start.plusMinutes(ground.getDefaultWindowMinutes());
-        validateTimes(request.date(), start, end);
-        if (request.capacity() > ground.getTotalSpaces()) {
+        validateTimes(request.getDate(), start, end);
+        if (request.getCapacity() > ground.getTotalSpaces()) {
             throw new ApiException(
                     ErrorCode.CAPACITY_EXCEEDS_GROUND,
                     "Capacity is larger than the ground",
                     Map.of("totalSpaces", ground.getTotalSpaces()));
         }
-        if (windows.overlaps(ground.getId(), request.date(), start, end)) {
+        if (windows.overlaps(ground.getId(), request.getDate(), start, end)) {
             throw new ApiException(
                     ErrorCode.WINDOW_OVERLAP, "Another window on this ground overlaps this time");
         }
         ParkingWindow window =
                 new ParkingWindow(
                         ground,
-                        request.date(),
+                        request.getDate(),
                         start,
                         end,
-                        request.capacity(),
-                        Boolean.TRUE.equals(request.tatkalEnabled()));
+                        request.getCapacity(),
+                        Boolean.TRUE.equals(request.getTatkalEnabled()));
         windows.save(window);
         return respond(window);
     }
@@ -113,16 +113,19 @@ public class WindowService {
         }
     }
 
-    /** A general booking cancelled late feeds the tatkal pool instead of general sale. */
+    /** Spaces cancelled late feed the tatkal pool instead of general sale. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void release(ParkingWindow window, BookingType type, int spaces) {
-        if (type == BookingType.TATKAL) {
-            windows.releaseTatkal(window.getId());
-        } else if (tatkal.sendsCancellationsToPool(window)) {
+    public void release(ParkingWindow window, int spaces) {
+        if (tatkal.sendsCancellationsToPool(window)) {
             windows.releaseToPool(window.getId(), spaces);
         } else {
             windows.release(window.getId(), spaces);
         }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void releaseTatkal(ParkingWindow window) {
+        windows.releaseTatkal(window.getId());
     }
 
     @Transactional(readOnly = true)
@@ -142,7 +145,12 @@ public class WindowService {
     }
 
     private WindowResponse respond(ParkingWindow window) {
-        return WindowResponse.from(window, tatkal.generalRemaining(window));
+        WindowResponse response = mapper.map(window, WindowResponse.class);
+        response.setGroundCode(window.getGround().getCode());
+        response.setDate(window.getWindowDate());
+        response.setSold(window.getSold() + window.getTatkalSold());
+        response.setRemaining(tatkal.generalRemaining(window));
+        return response;
     }
 
     private void validateTimes(LocalDate date, LocalTime start, LocalTime end) {

@@ -26,7 +26,7 @@ public class WindowController {
     public ResponseEntity<Response<WindowResponse>> create(
             @PathVariable String code, @Valid @RequestBody CreateWindowRequest request) {
         WindowResponse window = service.create(code, request);
-        return ResponseEntity.created(URI.create("/api/windows/" + window.id()))
+        return ResponseEntity.created(URI.create("/api/windows/" + window.getId()))
                 .body(Response.of(window, "Parking window created"));
     }
 

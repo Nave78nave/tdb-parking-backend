@@ -1,23 +1,24 @@
 package in.tdb.parking.ground.contract;
 
 import in.tdb.parking.ground.model.GroundStatus;
-import in.tdb.parking.ground.model.ParkingGround;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-public record GroundResponse(
-        String code,
-        String name,
-        String baseCamp,
-        int totalSpaces,
-        int defaultWindowMinutes,
-        GroundStatus status) {
+@Getter
+@Setter
+@NoArgsConstructor
+public class GroundResponse {
 
-    public static GroundResponse from(ParkingGround ground) {
-        return new GroundResponse(
-                ground.getCode(),
-                ground.getName(),
-                ground.getBaseCamp(),
-                ground.getTotalSpaces(),
-                ground.getDefaultWindowMinutes(),
-                ground.getStatus());
-    }
+    private String code;
+
+    private String name;
+
+    private String baseCamp;
+
+    private int totalSpaces;
+
+    private int defaultWindowMinutes;
+
+    private GroundStatus status;
 }

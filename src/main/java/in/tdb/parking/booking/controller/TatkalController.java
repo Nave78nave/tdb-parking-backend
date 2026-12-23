@@ -1,7 +1,6 @@
-package in.tdb.parking.tatkal.controller;
+package in.tdb.parking.booking.controller;
 
 import in.tdb.parking.booking.contract.BookingRequest;
-import in.tdb.parking.booking.controller.StoredResponses;
 import in.tdb.parking.booking.model.BookingType;
 import in.tdb.parking.booking.service.IdempotentBookingService;
 import jakarta.servlet.http.HttpServletRequest;
