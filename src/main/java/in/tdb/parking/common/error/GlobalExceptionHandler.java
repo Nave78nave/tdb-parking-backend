@@ -10,8 +10,10 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -87,6 +89,11 @@ public class GlobalExceptionHandler {
         return build(ErrorCode.UNSUPPORTED_MEDIA_TYPE, "Send application/json", Map.of(), req);
     }
 
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<ApiError> handleNotAcceptable(HttpServletRequest req) {
+        return build(ErrorCode.NOT_ACCEPTABLE, "Only application/json is served", Map.of(), req);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest req) {
         log.error("Unhandled error", ex);
@@ -104,6 +111,8 @@ public class GlobalExceptionHandler {
                         MDC.get(RequestIdFilter.MDC_KEY),
                         OffsetDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS),
                         req.getRequestURI());
-        return ResponseEntity.status(code.getStatus()).body(body);
+        return ResponseEntity.status(code.getStatus())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body);
     }
 }
