@@ -1,11 +1,9 @@
 package in.tdb.parking.window.service;
 
-import in.tdb.parking.booking.model.BookingType;
 import in.tdb.parking.exception.ApiException;
 import in.tdb.parking.exception.ErrorCode;
 import in.tdb.parking.ground.model.ParkingGround;
 import in.tdb.parking.ground.service.GroundService;
-import in.tdb.parking.tatkal.service.TatkalPolicy;
 import in.tdb.parking.window.contract.AvailabilityResponse;
 import in.tdb.parking.window.contract.CreateWindowRequest;
 import in.tdb.parking.window.contract.WindowResponse;
@@ -115,16 +113,19 @@ public class WindowService {
         }
     }
 
-    /** A general booking cancelled late feeds the tatkal pool instead of general sale. */
+    /** Spaces cancelled late feed the tatkal pool instead of general sale. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void release(ParkingWindow window, BookingType type, int spaces) {
-        if (type == BookingType.TATKAL) {
-            windows.releaseTatkal(window.getId());
-        } else if (tatkal.sendsCancellationsToPool(window)) {
+    public void release(ParkingWindow window, int spaces) {
+        if (tatkal.sendsCancellationsToPool(window)) {
             windows.releaseToPool(window.getId(), spaces);
         } else {
             windows.release(window.getId(), spaces);
         }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void releaseTatkal(ParkingWindow window) {
+        windows.releaseTatkal(window.getId());
     }
 
     @Transactional(readOnly = true)

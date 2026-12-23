@@ -8,7 +8,6 @@ import in.tdb.parking.ground.contract.UpdateGroundRequest;
 import in.tdb.parking.ground.model.GroundStatus;
 import in.tdb.parking.ground.model.ParkingGround;
 import in.tdb.parking.ground.repository.GroundRepository;
-import in.tdb.parking.window.repository.WindowRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -24,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GroundService {
 
     private final GroundRepository grounds;
-    private final WindowRepository windows;
+    private final UpcomingWindows windows;
     private final Clock clock;
     private final ModelMapper mapper;
 

@@ -60,9 +60,10 @@ exception/   error body, error codes, exception handler
 ground/      controller, service, repository, model, contract
 window/      controller, service, repository, model, contract
 booking/     controller, service, repository, model, contract
-tatkal/      controller, service
 receipt/     service, repository, model
 ```
+
+Features depend one way only: `booking` uses `window`, `window` uses `ground`. A test enforces it.
 
 ## API
 

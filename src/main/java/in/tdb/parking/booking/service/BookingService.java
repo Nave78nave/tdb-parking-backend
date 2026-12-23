@@ -102,7 +102,11 @@ public class BookingService {
                         BookingStatus.CANCELLED);
         if (changed == 1) {
             holds.release(id);
-            windows.release(window, type, spaces);
+            if (type == BookingType.TATKAL) {
+                windows.releaseTatkal(window);
+            } else {
+                windows.release(window, spaces);
+            }
         }
         return toResponse(require(id));
     }
