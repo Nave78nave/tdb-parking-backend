@@ -21,3 +21,44 @@ The application listens on port 8080 (`SERVER_PORT` overrides it). Data is kept 
 ```bash
 ./mvnw spotless:check verify
 ```
+
+## Layout
+
+Under `src/main/java/in/tdb/parking`:
+
+```
+config/      clock and OpenAPI beans
+common/      success envelope, request ID filter, entity base, input normalisers
+exception/   error body, error codes, exception handler
+ground/      controller, service, repository, model, contract
+window/      controller, service, repository, model, contract
+booking/     controller, service, repository, model, contract
+```
+
+## API
+
+Times are IST. Success is `{payload, message}`; every error is
+`{status, code, message, details, requestId, timestamp, path}`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST, GET | `/api/grounds` | Create or list parking grounds |
+| GET, PATCH | `/api/grounds/{code}` | Read or update a ground |
+| PATCH | `/api/grounds/{code}/status` | Activate or deactivate |
+| POST | `/api/grounds/{code}/windows` | Create a window |
+| GET | `/api/windows/{id}` | Window with remaining spaces |
+| POST | `/api/windows/{id}/bookings` | Book spaces, one per vehicle |
+| GET | `/api/bookings/{id}` | Read a booking |
+
+Swagger UI: `/swagger-ui.html`. Health: `/actuator/health`.
+
+```bash
+curl -X POST localhost:8080/api/grounds -H 'Content-Type: application/json' \
+  -d '{"code":"NLK","name":"Nilakkal Ground 1","baseCamp":"Nilakkal","totalSpaces":500,"defaultWindowMinutes":120}'
+curl -X POST localhost:8080/api/grounds/NLK/windows -H 'Content-Type: application/json' \
+  -d '{"date":"YYYY-MM-DD","startTime":"06:00","capacity":10}'
+curl -X POST localhost:8080/api/windows/WINDOW_ID/bookings -H 'Content-Type: application/json' \
+  -d '{"pilgrimName":"Ravi Kumar","phone":"9847012345","vehicles":["KL 01 AB 1234"]}'
+```
+
+`ONE_ACTIVE_BOOKING=false` turns off the one-active-booking rule.
