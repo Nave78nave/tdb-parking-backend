@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -96,9 +97,18 @@ public abstract class ApiTestSupport {
 
     protected ResultActions book(String windowId, String phone, List<String> vehicles)
             throws Exception {
-        return postJson(
-                "/api/windows/" + windowId + "/bookings",
-                Map.of("pilgrimName", "Ravi Kumar", "phone", phone, "vehicles", vehicles));
+        return bookWithKey(UUID.randomUUID().toString(), windowId, phone, vehicles);
+    }
+
+    protected ResultActions bookWithKey(
+            String key, String windowId, String phone, List<String> vehicles) throws Exception {
+        Map<String, Object> body =
+                Map.of("pilgrimName", "Ravi Kumar", "phone", phone, "vehicles", vehicles);
+        return mvc.perform(
+                post("/api/windows/" + windowId + "/bookings")
+                        .header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(body)));
     }
 
     protected ResultActions book(String windowId, int spaces) throws Exception {

@@ -39,6 +39,7 @@ Under `src/main/java/in/tdb/parking`:
 
 ```
 config/      clock and OpenAPI beans
+idempotency/ service, repository, model
 common/      success envelope, request ID filter, entity base, input normalisers
 exception/   error body, error codes, exception handler
 ground/      controller, service, repository, model, contract
@@ -69,7 +70,15 @@ curl -X POST localhost:8080/api/grounds -H 'Content-Type: application/json' \
 curl -X POST localhost:8080/api/grounds/NLK/windows -H 'Content-Type: application/json' \
   -d '{"date":"YYYY-MM-DD","startTime":"06:00","capacity":10}'
 curl -X POST localhost:8080/api/windows/WINDOW_ID/bookings -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: 6f1c2b2e-6a7e-4c1d-9b5e-0d6c4f2a9a11' \
   -d '{"pilgrimName":"Ravi Kumar","phone":"9847012345","vehicles":["KL 01 AB 1234"]}'
 ```
+
+### Resending a booking
+
+Every booking needs an `Idempotency-Key` header holding a UUID. Create one per booking attempt, save
+it before sending, and reuse it when resending. A resend gets the original status and body, whether
+the booking succeeded or was rejected. The same key with different details gets `422`. A `503` or
+`500` is not stored, so resend with the same key.
 
 `ONE_ACTIVE_BOOKING=false` turns off the one-active-booking rule.

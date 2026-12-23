@@ -1,15 +1,10 @@
 package in.tdb.parking.exception;
 
-import in.tdb.parking.common.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Clock;
-import java.time.OffsetDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.MDC;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpHeaders;
@@ -32,7 +27,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RequiredArgsConstructor
 public class CustomGlobalExceptionHandler {
 
-    private final Clock clock;
+    private final ApiErrorFactory errors;
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleBusiness(ApiException ex, HttpServletRequest req) {
@@ -122,15 +117,7 @@ public class CustomGlobalExceptionHandler {
 
     private ResponseEntity<ApiError> build(
             ErrorCode code, String message, Map<String, Object> details, HttpServletRequest req) {
-        ApiError body =
-                new ApiError(
-                        code.getStatus().value(),
-                        code,
-                        message,
-                        details,
-                        MDC.get(RequestIdFilter.MDC_KEY),
-                        OffsetDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS),
-                        req.getRequestURI());
+        ApiError body = errors.create(code, message, details, req.getRequestURI());
         return ResponseEntity.status(code.getStatus())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body);
