@@ -10,9 +10,13 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -92,6 +96,22 @@ public class CustomGlobalExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
     public ResponseEntity<ApiError> handleNotAcceptable(HttpServletRequest req) {
         return build(ErrorCode.NOT_ACCEPTABLE, "Only application/json is served", Map.of(), req);
+    }
+
+    /** A lock wait timed out or no connection was free; nothing was saved, so retrying is safe. */
+    @ExceptionHandler({
+        PessimisticLockingFailureException.class,
+        QueryTimeoutException.class,
+        CannotCreateTransactionException.class
+    })
+    public ResponseEntity<ApiError> handleBusy(Exception ex, HttpServletRequest req) {
+        log.warn("Database busy: {}", ex.getClass().getSimpleName());
+        ResponseEntity<ApiError> error =
+                build(ErrorCode.SERVICE_BUSY, "The service is busy, try again", Map.of(), req);
+        return ResponseEntity.status(error.getStatusCode())
+                .headers(error.getHeaders())
+                .header(HttpHeaders.RETRY_AFTER, "1")
+                .body(error.getBody());
     }
 
     @ExceptionHandler(Exception.class)

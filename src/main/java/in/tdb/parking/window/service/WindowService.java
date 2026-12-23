@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -69,6 +70,18 @@ public class WindowService {
                         () ->
                                 new ApiException(
                                         ErrorCode.WINDOW_NOT_FOUND, "Parking window not found"));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reserve(UUID windowId, int spaces) {
+        if (windows.reserve(windowId, spaces) == 0) {
+            int remaining = windows.remaining(windowId);
+            throw new ApiException(
+                    ErrorCode.INSUFFICIENT_SPACES,
+                    "Requested %d spaces but only %d remain in this window"
+                            .formatted(spaces, remaining),
+                    Map.of("requested", spaces, "remaining", remaining));
+        }
     }
 
     private void validateTimes(LocalDate date, LocalTime start, LocalTime end) {

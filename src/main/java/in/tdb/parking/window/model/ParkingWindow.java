@@ -1,9 +1,8 @@
 package in.tdb.parking.window.model;
 
 import in.tdb.parking.common.BaseEntity;
-import in.tdb.parking.exception.ApiException;
-import in.tdb.parking.exception.ErrorCode;
 import in.tdb.parking.ground.model.ParkingGround;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
@@ -12,7 +11,6 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.Map;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -32,6 +30,9 @@ public class ParkingWindow extends BaseEntity {
     private LocalTime startTime;
     private LocalTime endTime;
     private int capacity;
+
+    /** Changed only by {@code WindowRepository.reserve}, never by saving the entity. */
+    @Column(updatable = false)
     private int sold;
 
     public ParkingWindow(
@@ -61,16 +62,5 @@ public class ParkingWindow extends BaseEntity {
 
     public boolean hasStarted(LocalDateTime now) {
         return !now.isBefore(startsAt());
-    }
-
-    public void sell(int spaces) {
-        if (spaces > remaining()) {
-            throw new ApiException(
-                    ErrorCode.INSUFFICIENT_SPACES,
-                    "Requested %d spaces but only %d remain in this window"
-                            .formatted(spaces, remaining()),
-                    Map.of("requested", spaces, "remaining", remaining()));
-        }
-        sold += spaces;
     }
 }
