@@ -2,10 +2,24 @@ package in.tdb.parking.window.contract;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDateTime;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /** {@code tatkalOpensAt} is IST, and null when the window has no tatkal. */
-public record AvailabilityResponse(
-        int generalRemaining,
-        int tatkalRemaining,
-        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm") LocalDateTime tatkalOpensAt,
-        boolean tatkalOpen) {}
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class AvailabilityResponse {
+
+    private int generalRemaining;
+
+    private int tatkalRemaining;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm")
+    private LocalDateTime tatkalOpensAt;
+
+    private boolean tatkalOpen;
+}

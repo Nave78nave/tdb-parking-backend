@@ -38,7 +38,7 @@ public class IdempotentBookingService {
                     return new StoredResponse(
                             HttpStatus.CREATED.value(),
                             write(Response.of(booking, "Booking confirmed")),
-                            booking.id());
+                            booking.getId());
                 },
                 rejected ->
                         new StoredResponse(

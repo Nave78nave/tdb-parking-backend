@@ -1,32 +1,35 @@
 package in.tdb.parking.window.contract;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import in.tdb.parking.window.model.ParkingWindow;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-public record WindowResponse(
-        UUID id,
-        String groundCode,
-        LocalDate date,
-        @JsonFormat(pattern = "HH:mm") LocalTime startTime,
-        @JsonFormat(pattern = "HH:mm") LocalTime endTime,
-        int capacity,
-        int sold,
-        int remaining,
-        boolean tatkalEnabled) {
+@Getter
+@Setter
+@NoArgsConstructor
+public class WindowResponse {
 
-    public static WindowResponse from(ParkingWindow window, int remaining) {
-        return new WindowResponse(
-                window.getId(),
-                window.getGround().getCode(),
-                window.getWindowDate(),
-                window.getStartTime(),
-                window.getEndTime(),
-                window.getCapacity(),
-                window.getSold() + window.getTatkalSold(),
-                remaining,
-                window.isTatkalEnabled());
-    }
+    private UUID id;
+
+    private String groundCode;
+
+    private LocalDate date;
+
+    @JsonFormat(pattern = "HH:mm")
+    private LocalTime startTime;
+
+    @JsonFormat(pattern = "HH:mm")
+    private LocalTime endTime;
+
+    private int capacity;
+
+    private int sold;
+
+    private int remaining;
+
+    private boolean tatkalEnabled;
 }

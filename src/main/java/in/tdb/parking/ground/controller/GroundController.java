@@ -32,7 +32,7 @@ public class GroundController {
     public ResponseEntity<Response<GroundResponse>> create(
             @Valid @RequestBody CreateGroundRequest request) {
         GroundResponse ground = service.create(request);
-        return ResponseEntity.created(URI.create("/api/grounds/" + ground.code()))
+        return ResponseEntity.created(URI.create("/api/grounds/" + ground.getCode()))
                 .body(Response.of(ground, "Parking ground created"));
     }
 
@@ -56,6 +56,6 @@ public class GroundController {
     @PatchMapping("/{code}/status")
     public Response<GroundResponse> changeStatus(
             @PathVariable String code, @Valid @RequestBody GroundStatusRequest request) {
-        return Response.of(service.changeStatus(code, request.status()), "Status changed");
+        return Response.of(service.changeStatus(code, request.getStatus()), "Status changed");
     }
 }

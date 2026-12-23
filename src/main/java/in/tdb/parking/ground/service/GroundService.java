@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.modelmapper.ModelMapper;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,24 +26,25 @@ public class GroundService {
     private final GroundRepository grounds;
     private final WindowRepository windows;
     private final Clock clock;
+    private final ModelMapper mapper;
 
     @Transactional
     public GroundResponse create(CreateGroundRequest request) {
         ParkingGround ground =
                 new ParkingGround(
-                        request.code(),
-                        request.name().strip(),
-                        request.baseCamp().strip(),
-                        request.totalSpaces(),
-                        request.defaultWindowMinutes(),
+                        request.getCode(),
+                        request.getName().strip(),
+                        request.getBaseCamp().strip(),
+                        request.getTotalSpaces(),
+                        request.getDefaultWindowMinutes(),
                         clock.instant());
         try {
-            return GroundResponse.from(grounds.saveAndFlush(ground));
+            return toResponse(grounds.saveAndFlush(ground));
         } catch (DataIntegrityViolationException ex) {
             throw new ApiException(
                     ErrorCode.GROUND_CODE_EXISTS,
-                    "Ground code " + request.code() + " is already in use",
-                    Map.of("code", request.code()));
+                    "Ground code " + request.getCode() + " is already in use",
+                    Map.of("code", request.getCode()));
         }
     }
 
@@ -52,20 +54,20 @@ public class GroundService {
                 status == null
                         ? grounds.findAllByOrderByCode()
                         : grounds.findByStatusOrderByCode(status);
-        return found.stream().map(GroundResponse::from).toList();
+        return found.stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public GroundResponse get(String code) {
-        return GroundResponse.from(grounds.findByCode(code).orElseThrow(() -> notFound(code)));
+        return toResponse(grounds.findByCode(code).orElseThrow(() -> notFound(code)));
     }
 
     @Transactional
     public GroundResponse update(String code, UpdateGroundRequest request) {
         ParkingGround ground = lock(code);
-        if (request.totalSpaces() != null) {
+        if (request.getTotalSpaces() != null) {
             int largest = windows.largestCapacityFrom(ground.getId(), LocalDate.now(clock));
-            if (request.totalSpaces() < largest) {
+            if (request.getTotalSpaces() < largest) {
                 throw new ApiException(
                         ErrorCode.CAPACITY_EXCEEDS_GROUND,
                         "An upcoming window has a larger capacity",
@@ -73,25 +75,29 @@ public class GroundService {
             }
         }
         ground.update(
-                request.name(),
-                request.baseCamp(),
-                request.totalSpaces(),
-                request.defaultWindowMinutes(),
+                request.getName(),
+                request.getBaseCamp(),
+                request.getTotalSpaces(),
+                request.getDefaultWindowMinutes(),
                 clock.instant());
-        return GroundResponse.from(ground);
+        return toResponse(ground);
     }
 
     @Transactional
     public GroundResponse changeStatus(String code, GroundStatus status) {
         ParkingGround ground = lock(code);
         ground.changeStatus(status, clock.instant());
-        return GroundResponse.from(ground);
+        return toResponse(ground);
     }
 
     /** Finds the ground and locks it until the current transaction ends. */
     @Transactional
     public ParkingGround lock(String code) {
         return grounds.findByCodeForUpdate(code).orElseThrow(() -> notFound(code));
+    }
+
+    private GroundResponse toResponse(ParkingGround ground) {
+        return mapper.map(ground, GroundResponse.class);
     }
 
     private static ApiException notFound(String code) {
