@@ -22,6 +22,19 @@ The application listens on port 8080 (`SERVER_PORT` overrides it). Data is kept 
 ./mvnw spotless:check verify
 ```
 
+## Layout
+
+Under `src/main/java/in/tdb/parking`:
+
+```
+config/      clock and OpenAPI beans
+common/      success envelope, request ID filter, entity base, input normalisers
+exception/   error body, error codes, exception handler
+ground/      controller, service, repository, model, contract
+window/      controller, service, repository, model, contract
+booking/     controller, service, repository, model, contract
+```
+
 ## API
 
 Times are IST. Success is `{payload, message}`; every error is
