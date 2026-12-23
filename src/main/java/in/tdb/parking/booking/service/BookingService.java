@@ -10,6 +10,7 @@ import in.tdb.parking.common.util.PhoneNormalizer;
 import in.tdb.parking.common.util.VehicleRegNormalizer;
 import in.tdb.parking.exception.ApiException;
 import in.tdb.parking.exception.ErrorCode;
+import in.tdb.parking.receipt.service.ReceiptService;
 import in.tdb.parking.window.model.ParkingWindow;
 import in.tdb.parking.window.service.WindowService;
 import java.time.Clock;
@@ -31,6 +32,7 @@ public class BookingService {
     private final BookingRepository bookings;
     private final WindowService windows;
     private final ActiveHoldService holds;
+    private final ReceiptService receipts;
     private final Clock clock;
 
     @Transactional
@@ -66,6 +68,8 @@ public class BookingService {
         } else {
             windows.reserve(window, vehicles.size());
         }
+        // Last, so that every path locks the window row first and the counter row second.
+        booking.assignReceipt(receipts.next(window.getGround().getCode(), booking.getCreatedAt()));
         return BookingResponse.from(booking);
     }
 

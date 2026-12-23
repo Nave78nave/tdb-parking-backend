@@ -13,6 +13,7 @@ import java.util.UUID;
 
 public record BookingResponse(
         UUID id,
+        String receiptNo,
         UUID windowId,
         String groundCode,
         LocalDate date,
@@ -32,6 +33,7 @@ public record BookingResponse(
         ParkingWindow window = booking.getWindow();
         return new BookingResponse(
                 booking.getId(),
+                booking.getReceiptNo(),
                 window.getId(),
                 window.getGround().getCode(),
                 window.getWindowDate(),

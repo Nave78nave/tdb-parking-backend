@@ -2,6 +2,7 @@ package in.tdb.parking.idempotency.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.tdb.parking.common.RetryTransactionException;
 import in.tdb.parking.exception.ApiException;
 import in.tdb.parking.exception.ErrorCode;
 import in.tdb.parking.idempotency.model.IdempotencyRecord;
@@ -66,7 +67,7 @@ public class IdempotencyService {
             }
             try {
                 return runOnce(key, hash, work);
-            } catch (KeyTaken taken) {
+            } catch (KeyTaken | RetryTransactionException lostRace) {
                 pause();
             } catch (ApiException rejected) {
                 StoredResponse response = rejection.apply(rejected);
@@ -76,7 +77,7 @@ public class IdempotencyService {
             }
         } while (System.nanoTime() < deadline);
         throw new ApiException(
-                ErrorCode.SERVICE_BUSY, "The first request is still being processed");
+                ErrorCode.SERVICE_BUSY, "The request could not be completed in time, try again");
     }
 
     private StoredResponse runOnce(String key, String hash, Supplier<StoredResponse> work) {
