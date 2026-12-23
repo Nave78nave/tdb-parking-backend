@@ -29,7 +29,10 @@ public class IdempotentBookingService {
             String key, BookingType type, UUID windowId, BookingRequest request, String path) {
         return idempotency.execute(
                 key,
-                List.of(type, windowId, request),
+                // General requests are fingerprinted as before tatkal, so stored keys still match.
+                type == BookingType.GENERAL
+                        ? List.of(windowId, request)
+                        : List.of(type, windowId, request),
                 () -> {
                     BookingResponse booking = bookings.book(type, windowId, request);
                     return new StoredResponse(
