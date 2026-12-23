@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -46,6 +47,37 @@ class TwoInstancesTest {
             String body =
                     send(HttpRequest.newBuilder(URI.create(b + "/api/windows/" + window))).body();
             assertThat(json.readTree(body).at("/payload/sold").asInt()).isEqualTo(10);
+        }
+    }
+
+    @Test
+    void book_sameRequestSentToBothInstances_createsOneBooking(@TempDir Path directory)
+            throws Exception {
+        String url = "jdbc:h2:file:" + directory.resolve("shared") + ";AUTO_SERVER=TRUE";
+
+        try (ConfigurableApplicationContext first = start(url);
+                ConfigurableApplicationContext second = start(url)) {
+            String a = baseUrl(first);
+            String b = baseUrl(second);
+            String window = createWindow(a, 10);
+            String key = UUID.randomUUID().toString();
+            String body =
+                    """
+                    {"pilgrimName":"Ravi","phone":"9847012345","vehicles":["KL01AB1234"]}
+                    """;
+            AtomicInteger next = new AtomicInteger();
+
+            List<String> answers =
+                    BookingConcurrencyTest.runTogether(
+                            10,
+                            () -> {
+                                String target = next.getAndIncrement() % 2 == 0 ? a : b;
+                                HttpResponse<String> response =
+                                        send(bookingRequest(target, window, key, body));
+                                return response.statusCode() + response.body();
+                            });
+
+            assertThat(answers).containsOnly(answers.get(0)).first().asString().startsWith("201");
         }
     }
 
@@ -84,7 +116,16 @@ class TwoInstancesTest {
                         .formatted(
                                 ApiTestSupport.uniquePhone(),
                                 ApiTestSupport.uniqueVehicles(1).get(0));
-        return post(baseUrl + "/api/windows/" + window + "/bookings", body).statusCode();
+        return send(bookingRequest(baseUrl, window, UUID.randomUUID().toString(), body))
+                .statusCode();
+    }
+
+    private static HttpRequest.Builder bookingRequest(
+            String baseUrl, String window, String key, String body) {
+        return HttpRequest.newBuilder(URI.create(baseUrl + "/api/windows/" + window + "/bookings"))
+                .header("Content-Type", "application/json")
+                .header("Idempotency-Key", key)
+                .POST(HttpRequest.BodyPublishers.ofString(body));
     }
 
     private HttpResponse<String> post(String url, String body)

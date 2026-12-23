@@ -13,6 +13,7 @@ import in.tdb.parking.window.model.ParkingWindow;
 import in.tdb.parking.window.service.WindowService;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,7 +54,7 @@ public class BookingService {
                         phone,
                         vehicles,
                         BookingType.GENERAL,
-                        clock.instant());
+                        clock.instant().truncatedTo(ChronoUnit.MICROS));
         bookings.save(booking);
         holds.claim(booking);
         windows.reserve(windowId, vehicles.size());
