@@ -24,7 +24,8 @@ public record BookingResponse(
         int spaces,
         BookingType bookingType,
         BookingStatus status,
-        Instant createdAt) {
+        Instant createdAt,
+        Instant cancelledAt) {
 
     public static BookingResponse from(Booking booking) {
         ParkingWindow window = booking.getWindow();
@@ -41,6 +42,7 @@ public record BookingResponse(
                 booking.getSpaces(),
                 booking.getBookingType(),
                 booking.getStatus(),
-                booking.getCreatedAt());
+                booking.getCreatedAt(),
+                booking.getCancelledAt());
     }
 }

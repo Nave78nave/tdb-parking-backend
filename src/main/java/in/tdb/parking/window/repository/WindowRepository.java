@@ -41,4 +41,8 @@ public interface WindowRepository extends JpaRepository<ParkingWindow, UUID> {
     /** Read from the database, not from an already loaded entity. */
     @Query("select w.capacity - w.sold from ParkingWindow w where w.id = :id")
     int remaining(UUID id);
+
+    @Modifying
+    @Query("update ParkingWindow w set w.sold = w.sold - :spaces where w.id = :id")
+    void release(UUID id, int spaces);
 }

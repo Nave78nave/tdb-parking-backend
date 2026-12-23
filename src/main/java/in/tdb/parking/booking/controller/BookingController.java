@@ -44,6 +44,11 @@ public class BookingController {
         return response.body(stored.body());
     }
 
+    @PostMapping("/api/bookings/{id}/cancel")
+    public Response<BookingResponse> cancel(@PathVariable UUID id) {
+        return Response.of(service.cancel(id), "Booking cancelled");
+    }
+
     @GetMapping("/api/bookings/{id}")
     public Response<BookingResponse> get(@PathVariable UUID id) {
         return Response.of(service.get(id), "Booking");

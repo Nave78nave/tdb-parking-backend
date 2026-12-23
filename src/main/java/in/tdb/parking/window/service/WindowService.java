@@ -84,6 +84,11 @@ public class WindowService {
         }
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void release(UUID windowId, int spaces) {
+        windows.release(windowId, spaces);
+    }
+
     private void validateTimes(LocalDate date, LocalTime start, LocalTime end) {
         if (!isWholeMinute(start) || !isWholeMinute(end)) {
             throw invalid("startTime", "times must be in whole minutes");
