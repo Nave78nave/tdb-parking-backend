@@ -34,13 +34,14 @@ constraint. If the database is too busy the API answers `503` with `Retry-After`
 3. [Safe retries](https://github.com/Nave78nave/tdb-parking-backend/pull/3)
 4. [Cancellation and tatkal](https://github.com/Nave78nave/tdb-parking-backend/pull/4)
 5. [Receipt numbers](https://github.com/Nave78nave/tdb-parking-backend/pull/5)
+6. [QR pass per vehicle](https://github.com/Nave78nave/tdb-parking-backend/pull/6) (beyond the brief)
 
 ## Not done yet
 
 - Authentication: anyone can manage grounds, and anyone with a booking ID can read or cancel it.
 - Testing on a production database; only H2 has been used.
 - Cleanup of stored retry responses, which contain names and phone numbers.
-- QR passes and gate check-in.
+- Gate check-in that scans and accepts a QR pass once.
 
 ## Test
 
@@ -61,6 +62,7 @@ ground/      controller, service, repository, model, contract
 window/      controller, service, repository, model, contract
 booking/     controller, service, repository, model, contract
 receipt/     service, repository, model
+pass/        controller, service, contract
 ```
 
 Features depend one way only: `booking` uses `window`, `window` uses `ground`. A test enforces it.
@@ -108,6 +110,13 @@ Every booking gets `{GROUND_CODE}/{FINANCIAL_YEAR}/{SEQUENCE}`, for example `NLK
 The sequence is per ground and per April to March year, taken from the booking time in IST. A
 rejected booking uses no number, and a cancelled booking keeps its number, so there are no gaps.
 Bookings on one ground take turns at the counter.
+
+### QR passes
+
+`GET /api/bookings/{id}/passes` returns one pass per vehicle, numbered after the receipt
+(`NLK/2026-27/000312-1`), and `GET /api/bookings/{id}/passes/{number}/qr.png` returns its QR image.
+The QR holds the pass number, date, times and vehicle, signed with HMAC-SHA256; no name or phone.
+Set the same `QR_SIGNING_KEY` on every instance; without it a temporary key is used.
 
 ### Cancellation
 

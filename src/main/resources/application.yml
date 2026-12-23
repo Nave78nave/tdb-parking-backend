@@ -17,6 +17,8 @@ spring:
 parking:
   one-active-booking:
     enabled: ${ONE_ACTIVE_BOOKING:false}
+qr:
+  signing-key: ${QR_SIGNING_KEY:}
 server:
   port: ${SERVER_PORT:8080}
 management:
