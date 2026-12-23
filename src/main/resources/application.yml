@@ -24,6 +24,9 @@ management:
       probes:
         enabled: true
 logging:
+  level:
+    # Its messages quote column values such as phone numbers.
+    org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "off"
   structured:
     format:
       console: ecs
