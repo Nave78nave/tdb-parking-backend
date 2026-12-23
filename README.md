@@ -16,6 +16,17 @@ export JAVA_HOME=/path/to/jdk-17
 
 The application listens on port 8080 (`SERVER_PORT` overrides it). Data is kept in `./data/`.
 
+## Two instances on one database
+
+```bash
+./mvnw -DskipTests package
+SERVER_PORT=8080 java -jar target/*.jar
+SERVER_PORT=8081 java -jar target/*.jar   # second terminal, same folder
+```
+
+A window is never oversold: each sale is one conditional update in the database, backed by a CHECK
+constraint. If the database is too busy the API answers `503` with `Retry-After`.
+
 ## Test
 
 ```bash
