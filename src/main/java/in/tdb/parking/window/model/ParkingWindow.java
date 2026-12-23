@@ -35,21 +35,28 @@ public class ParkingWindow extends BaseEntity {
     @Column(updatable = false)
     private int sold;
 
+    private boolean tatkalEnabled;
+
+    /** Spaces from late cancellations, offered to tatkal buyers. */
+    @Column(updatable = false)
+    private int tatkalAvailable;
+
+    @Column(updatable = false)
+    private int tatkalSold;
+
     public ParkingWindow(
             ParkingGround ground,
             LocalDate windowDate,
             LocalTime startTime,
             LocalTime endTime,
-            int capacity) {
+            int capacity,
+            boolean tatkalEnabled) {
         this.ground = ground;
         this.windowDate = windowDate;
         this.startTime = startTime;
         this.endTime = endTime;
         this.capacity = capacity;
-    }
-
-    public int remaining() {
-        return capacity - sold;
+        this.tatkalEnabled = tatkalEnabled;
     }
 
     public LocalDateTime startsAt() {

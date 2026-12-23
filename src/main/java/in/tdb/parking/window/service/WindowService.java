@@ -1,13 +1,17 @@
 package in.tdb.parking.window.service;
 
+import in.tdb.parking.booking.model.BookingType;
 import in.tdb.parking.exception.ApiException;
 import in.tdb.parking.exception.ErrorCode;
 import in.tdb.parking.ground.model.ParkingGround;
 import in.tdb.parking.ground.service.GroundService;
+import in.tdb.parking.tatkal.service.TatkalPolicy;
+import in.tdb.parking.window.contract.AvailabilityResponse;
 import in.tdb.parking.window.contract.CreateWindowRequest;
 import in.tdb.parking.window.contract.WindowResponse;
 import in.tdb.parking.window.model.ParkingWindow;
 import in.tdb.parking.window.repository.WindowRepository;
+import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -29,6 +33,8 @@ public class WindowService {
     private final WindowRepository windows;
     private final GroundService grounds;
     private final Clock clock;
+    private final TatkalPolicy tatkal;
+    private final EntityManager entityManager;
 
     @Transactional
     public WindowResponse create(String groundCode, CreateWindowRequest request) {
@@ -54,13 +60,20 @@ public class WindowService {
                     ErrorCode.WINDOW_OVERLAP, "Another window on this ground overlaps this time");
         }
         ParkingWindow window =
-                new ParkingWindow(ground, request.date(), start, end, request.capacity());
-        return WindowResponse.from(windows.save(window));
+                new ParkingWindow(
+                        ground,
+                        request.date(),
+                        start,
+                        end,
+                        request.capacity(),
+                        Boolean.TRUE.equals(request.tatkalEnabled()));
+        windows.save(window);
+        return respond(window);
     }
 
     @Transactional(readOnly = true)
     public WindowResponse get(UUID id) {
-        return WindowResponse.from(require(id));
+        return respond(require(id));
     }
 
     @Transactional(readOnly = true)
@@ -73,9 +86,14 @@ public class WindowService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void reserve(UUID windowId, int spaces) {
-        if (windows.reserve(windowId, spaces) == 0) {
-            int remaining = windows.remaining(windowId);
+    public void reserve(ParkingWindow window, int spaces) {
+        UUID id = window.getId();
+        boolean sold =
+                tatkal.holdsBackPool(window)
+                        ? windows.reserveOutsidePool(id, spaces) == 1
+                        : windows.reserveAnyUnsold(id, spaces) == 1;
+        if (!sold) {
+            int remaining = tatkal.generalRemaining(reload(window));
             throw new ApiException(
                     ErrorCode.INSUFFICIENT_SPACES,
                     "Requested %d spaces but only %d remain in this window"
@@ -85,8 +103,46 @@ public class WindowService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void release(UUID windowId, int spaces) {
-        windows.release(windowId, spaces);
+    public void reserveTatkal(ParkingWindow window) {
+        if (!tatkal.isOpen(window)) {
+            throw new ApiException(
+                    ErrorCode.TATKAL_NOT_OPEN, "Tatkal booking is not open for this window");
+        }
+        if (windows.reserveTatkal(window.getId()) == 0) {
+            throw new ApiException(ErrorCode.TATKAL_FULL, "No tatkal spaces are left");
+        }
+    }
+
+    /** A general booking cancelled late feeds the tatkal pool instead of general sale. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void release(ParkingWindow window, BookingType type, int spaces) {
+        if (type == BookingType.TATKAL) {
+            windows.releaseTatkal(window.getId());
+        } else if (tatkal.sendsCancellationsToPool(window)) {
+            windows.releaseToPool(window.getId(), spaces);
+        } else {
+            windows.release(window.getId(), spaces);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public AvailabilityResponse availability(UUID id) {
+        ParkingWindow window = require(id);
+        return new AvailabilityResponse(
+                tatkal.generalRemaining(window),
+                window.isTatkalEnabled() ? tatkal.tatkalRemaining(window) : 0,
+                window.isTatkalEnabled() ? tatkal.opensAt(window) : null,
+                tatkal.isOpen(window));
+    }
+
+    /** The counters change by bulk update, so an already loaded window is out of date. */
+    private ParkingWindow reload(ParkingWindow window) {
+        entityManager.refresh(window);
+        return window;
+    }
+
+    private WindowResponse respond(ParkingWindow window) {
+        return WindowResponse.from(window, tatkal.generalRemaining(window));
     }
 
     private void validateTimes(LocalDate date, LocalTime start, LocalTime end) {

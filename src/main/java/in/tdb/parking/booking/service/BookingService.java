@@ -34,7 +34,7 @@ public class BookingService {
     private final Clock clock;
 
     @Transactional
-    public BookingResponse book(UUID windowId, BookingRequest request) {
+    public BookingResponse book(BookingType type, UUID windowId, BookingRequest request) {
         ParkingWindow window = windows.require(windowId);
         if (!window.getGround().isActive()) {
             throw new ApiException(ErrorCode.GROUND_INACTIVE, "Parking ground is inactive");
@@ -47,6 +47,9 @@ public class BookingService {
                 PhoneNormalizer.normalize(request.phone())
                         .orElseThrow(() -> invalid("phone", "not an Indian mobile number"));
         List<String> vehicles = normalizeVehicles(request.vehicles());
+        if (type == BookingType.TATKAL && vehicles.size() != 1) {
+            throw invalid("vehicles", "tatkal allows exactly one vehicle");
+        }
 
         Booking booking =
                 new Booking(
@@ -54,11 +57,15 @@ public class BookingService {
                         request.pilgrimName().strip(),
                         phone,
                         vehicles,
-                        BookingType.GENERAL,
+                        type,
                         clock.instant().truncatedTo(ChronoUnit.MICROS));
         bookings.save(booking);
         holds.claim(booking);
-        windows.reserve(windowId, vehicles.size());
+        if (type == BookingType.TATKAL) {
+            windows.reserveTatkal(window);
+        } else {
+            windows.reserve(window, vehicles.size());
+        }
         return BookingResponse.from(booking);
     }
 
@@ -79,7 +86,7 @@ public class BookingService {
                     ErrorCode.WINDOW_STARTED,
                     "A booking cannot be cancelled once its window has started");
         }
-        UUID windowId = window.getId();
+        BookingType type = booking.getBookingType();
         int spaces = booking.getSpaces();
         int changed =
                 bookings.cancel(
@@ -89,7 +96,7 @@ public class BookingService {
                         BookingStatus.CANCELLED);
         if (changed == 1) {
             holds.release(id);
-            windows.release(windowId, spaces);
+            windows.release(window, type, spaces);
         }
         return BookingResponse.from(require(id));
     }
