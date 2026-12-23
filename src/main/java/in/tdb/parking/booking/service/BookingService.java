@@ -56,7 +56,7 @@ public class BookingService {
                         clock.instant());
         bookings.save(booking);
         holds.claim(booking);
-        window.sell(vehicles.size());
+        windows.reserve(windowId, vehicles.size());
         return BookingResponse.from(booking);
     }
 

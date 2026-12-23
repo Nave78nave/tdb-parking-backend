@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface WindowRepository extends JpaRepository<ParkingWindow, UUID> {
@@ -24,4 +25,20 @@ public interface WindowRepository extends JpaRepository<ParkingWindow, UUID> {
             where w.ground.id = :groundId and w.windowDate >= :from
             """)
     int largestCapacityFrom(UUID groundId, LocalDate from);
+
+    /**
+     * Sells the spaces only if they are still free. The database checks and writes in one step, so
+     * this holds across threads and application instances. Returns 0 when there is not enough room.
+     */
+    @Modifying
+    @Query(
+            """
+            update ParkingWindow w set w.sold = w.sold + :spaces
+            where w.id = :id and w.sold + :spaces <= w.capacity
+            """)
+    int reserve(UUID id, int spaces);
+
+    /** Read from the database, not from an already loaded entity. */
+    @Query("select w.capacity - w.sold from ParkingWindow w where w.id = :id")
+    int remaining(UUID id);
 }
