@@ -1,5 +1,6 @@
 package in.tdb.parking.exception;
 
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -45,7 +46,15 @@ public class CustomGlobalExceptionHandler {
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiError> handleUnreadableBody(HttpServletRequest req) {
+    public ResponseEntity<ApiError> handleUnreadableBody(
+            HttpMessageNotReadableException ex, HttpServletRequest req) {
+        if (ex.getCause() instanceof UnrecognizedPropertyException unknown) {
+            return build(
+                    ErrorCode.VALIDATION_FAILED,
+                    "Request validation failed",
+                    Map.of(unknown.getPropertyName(), "unknown field"),
+                    req);
+        }
         return build(
                 ErrorCode.VALIDATION_FAILED,
                 "Request body is missing, malformed or has a value of the wrong type",

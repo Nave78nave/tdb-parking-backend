@@ -88,6 +88,25 @@ class BookingApiTest extends ApiTestSupport {
     }
 
     @Test
+    void book_unknownField_isRejectedAndSellsNothing() throws Exception {
+        String window = createWindow(10);
+
+        mvc.perform(
+                        post("/api/windows/" + window + "/bookings")
+                                .header("Idempotency-Key", UUID.randomUUID().toString())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {"pilgrimName":"Ravi","phone":"9847012345",
+                                         "vehicles":["KL01AB1234"],"spaces":5}
+                                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.spaces").value("unknown field"));
+
+        assertThat(remaining(window)).isEqualTo(10);
+    }
+
+    @Test
     void book_startedWindow_isRejected() throws Exception {
         String window = createWindow(10);
         clock.set(WINDOW_DATE + "T06:00:00");
