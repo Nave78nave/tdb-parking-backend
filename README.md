@@ -34,6 +34,7 @@ constraint. If the database is too busy the API answers `503` with `Retry-After`
 3. [Safe retries](https://github.com/Nave78nave/tdb-parking-backend/pull/3)
 4. [Cancellation and tatkal](https://github.com/Nave78nave/tdb-parking-backend/pull/4)
 5. [Receipt numbers](https://github.com/Nave78nave/tdb-parking-backend/pull/5)
+6. [QR pass per vehicle](https://github.com/Nave78nave/tdb-parking-backend/pull/6) (beyond the brief)
 
 ## Not done yet
 
